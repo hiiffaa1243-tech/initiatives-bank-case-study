@@ -1,0 +1,50 @@
+/* هوية جمعية وفد الرحمن (نفس tokens تطبيق بنك المبادرات) + خط ثمانية */
+@font-face{font-family:"Thmanyah Sans";src:url("../fonts/thmanyahsans-Regular.woff2") format("woff2");font-weight:300 400;font-style:normal;font-display:swap;}
+@font-face{font-family:"Thmanyah Sans";src:url("../fonts/thmanyahsans-Medium.woff2") format("woff2");font-weight:500 600;font-style:normal;font-display:swap;}
+@font-face{font-family:"Thmanyah Sans";src:url("../fonts/thmanyahsans-Bold.woff2") format("woff2");font-weight:700 900;font-style:normal;font-display:swap;}
+
+:root{
+  --bg:#FBF8F2;
+  --surface:#FFFFFF;
+  --surface-2:#F7F4EE;
+  --surface-3:#EFE9DB;
+  --ink:#241F16;
+  --ink-muted:#554D3E;
+  --ink-faint:#6F6654;
+  --border:#E9E2D0;
+  --border-strong:#CFC3A3;
+  --field-border:#9A8D6C;
+  --accent:#A38956;
+  --accent-strong:#876E43;
+  --accent-soft:#F1E8D4;
+  --accent-soft-ink:#6E562C;
+  --good-bg:#E3F0EA; --good-ink:#0B5139;
+  --bad-bg:#F7E7E2; --bad-ink:#9A3B24;
+  --warn-bg:#FDF1D9; --warn-ink:#8A5A10;
+  --shadow:0 1px 2px rgba(36,31,22,.05), 0 8px 24px rgba(36,31,22,.07);
+  --radius-s:8px; --radius-m:12px; --radius-l:18px;
+  --font:"Thmanyah Sans","Dubai","Segoe UI",Tahoma,Arial,sans-serif;
+}
+
+*{box-sizing:border-box;}
+html{font-size:112.5%;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.6;direction:rtl;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit;}
+h1,h2,h3,p{margin:0;}
+h1,h2,h3{text-wrap:balance;font-weight:700;}
+[hidden]{display:none !important;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important;}}
+
+/* توقيع المطوّرة: الاسم + المسمى + روابط بأيقونات صغيرة */
+.dev-sign{display:flex;flex-direction:column;align-items:center;gap:2px;direction:ltr;text-align:center;color:var(--ink-muted);letter-spacing:.2px;line-height:1.6;}
+.dev-sign .ds-name{font-size:.88rem;}
+.dev-sign b{color:var(--accent-soft-ink);font-weight:700;}
+.dev-sign .ds-role{font-size:.76rem;color:var(--ink-muted);opacity:.9;letter-spacing:.5px;}
+.dev-sign .ds-links{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;margin-top:3px;}
+.dev-sign a{display:inline-flex;align-items:center;gap:5px;color:var(--accent-soft-ink);font-weight:600;font-size:.8rem;text-decoration:none;padding:5px 2px;border-bottom:1.5px solid transparent;transition:border-color .15s,color .15s;}
+.dev-sign a svg{width:14px;height:14px;flex:none;}
+.dev-sign a:hover,.dev-sign a:focus-visible{border-bottom-color:currentColor;outline:none;}
+.dev-sign a[aria-disabled="true"]{cursor:default;}
+html.kiosk .dev-sign a{pointer-events:none;}
+.s-corner .dev-sign .ds-links{display:none;}

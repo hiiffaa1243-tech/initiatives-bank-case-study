@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>تجربة لوحة الأدمن (محلي)</title>
+<script type="importmap">{"imports":{
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js":"/dev/fb/fake-firebase-app.js",
+"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js":"/dev/fb/fake-firestore.js"}}</script>
+<link rel="stylesheet" href="/dev/admin/host.css" />
+</head><body>
+<div class="devbanner">بيئة تجربة محلية: Firestore وهمي فوق خادم التطوير — لا شيء يُكتب في الإنتاج.</div>
+<div id="root" class="app" style="max-width:1100px;margin:0 auto;padding:16px"></div>
+<div id="toast-root" style="position:fixed;bottom:16px;inset-inline-start:16px;display:flex;flex-direction:column;gap:6px;z-index:99"></div>
+<script type="module">
+import { createSiteAdmin } from "/dev/admin/site-admin.js";
+const toasts = document.getElementById("toast-root");
+const INITS = [
+  { id: "i-basira", title: "بصيرة", programs: ["p1"], status: "active", description: "خدمة مخصصة للمكفوفين وضعاف البصر من الحجاج والمعتمرين.", audience: ["مكفوفون"] },
+  { id: "i-new", title: "مبادرة غير منشورة", programs: ["p1"], status: "ready", description: "وصف تجريبي لمبادرة لم تُنشر بعد.", audience: [] },
+];
+const bridge = {
+  initiatives: () => INITS, programs: () => [{ id: "p1", name: "إمداد وإرشاد" }, { id: "p2", name: "عناية" }],
+  programName: (id) => ({ p1: "إمداد وإرشاد", p2: "عناية" }[id] || id), statusName: (s) => ({ active: "مفعّلة", ready: "جاهزة" }[s] || s),
+  user: () => ({ uid: "dev-admin" }), token: async () => "dev-token", workerBase: "/api", publicSiteUrl: location.origin,
+  toast: (m, bad) => { const t = document.createElement("div"); t.className = "dev-toast" + (bad ? " bad" : ""); t.textContent = m; toasts.appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3200); },
+  upload: async () => { throw new Error("الرفع غير متاح في التجربة المحلية"); },
+};
+const sa = createSiteAdmin(bridge);
+window.__sa = sa;
+document.getElementById("root").appendChild(sa.el);
+sa.show();
+</script></body></html>

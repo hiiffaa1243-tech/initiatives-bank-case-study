@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "wafd-alrahman-78a26"
+  },
+  "targets": {
+    "wafd-alrahman-78a26": {
+      "hosting": {
+        "staff": ["wafd-alrahman-78a26"],
+        "public": ["wafd-alrahman-public"]
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# Firebase local cache / logs — not source, safe to regenerate
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Dependencies (none committed by default)
+node_modules/

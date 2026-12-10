@@ -1,0 +1,15 @@
+{
+  "name": "wafd-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev-server.mjs 8940"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

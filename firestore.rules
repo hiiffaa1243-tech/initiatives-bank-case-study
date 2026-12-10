@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===================================================================== أدوات
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    // موظفة/موظف: حساب له وثيقة في users. حسابات الجهات (org) ليست كذلك أبدًا،
+    // فلا تقرأ أي بيانات داخلية حتى لو سجّلت في نفس مشروع Firebase.
+    function isStaff() {
+      return isSignedIn() && userExists();
+    }
+    function isAdmin() {
+      return isSignedIn() && userExists() && userDoc().role == 'admin';
+    }
+    function hasPerm(perm) {
+      return isSignedIn() && userExists() && (
+        userDoc().role == 'admin' ||
+        (userDoc().permissions != null && userDoc().permissions[perm] == true)
+      );
+    }
+    function isOrgApproved() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/org_accounts/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/org_accounts/$(request.auth.uid)).data.status == 'approved';
+    }
+    // فعالية بروفة؟ (وحدها يسمح بمسح بياناتها من لوحة الأدمن؛ بيانات الإنتاج لا تُحذف من العميل أبدًا)
+    function isRehearsal(eventId) {
+      return eventId != null &&
+        exists(/databases/$(database)/documents/expo_events/$(eventId)) &&
+        get(/databases/$(database)/documents/expo_events/$(eventId)).data.is_rehearsal == true;
+    }
+
+    // ===================================================================== النظام الداخلي (الموظفات)
+
+    // علم التهيئة الأولى - أول حساب يسجل دخول يصبح أدمن
+    match /meta/bootstrap {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && resource.data.initialized == false && request.resource.data.initialized == true;
+    }
+
+    // المستخدمون: كل مستخدم يقرأ ملفه فقط (والأدمن يقرأ الجميع)
+    // أي مستخدم يقدر يعدّل اسمه فقط في ملفه؛ الأدمن يتحكم بالباقي (الدور والصلاحيات)
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin() ||
+        (request.auth.uid == uid &&
+         request.resource.data.role == 'admin' &&
+         exists(/databases/$(database)/documents/meta/bootstrap) &&
+         get(/databases/$(database)/documents/meta/bootstrap).data.initialized == false);
+      allow update: if isAdmin() ||
+        (isSignedIn() && request.auth.uid == uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if isAdmin();
+    }
+
+    // قائمة المسؤولين عن التنفيذ - يديرها الأدمن فقط، تقرؤها الموظفات
+    match /staff/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // قائمة المواقع
+    match /locations/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // محتوى الصفحة (النصوص والشعار والفوتر والأهداف والمعايير) - يديره الأدمن فقط
+    match /settings/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // البرامج
+    match /programs/{id} {
+      allow read: if isStaff();
+      allow create: if hasPerm('canAdd');
+      allow update: if isAdmin() ||
+        (hasPerm('canUmrah') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['umrahCompletedCount', 'umrahNewCount']));
+      allow delete: if isAdmin();
+    }
+
+    // المبادرات (الداخلية: لا تُقرأ إلا من الموظفات)
+    match /initiatives/{id} {
+      allow read: if isStaff();
+      allow create: if hasPerm('canAdd');
+      allow update: if hasPerm('canEdit') ||
+        (hasPerm('canEvaluate') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['evaluation', 'aiEvaluation'])) ||
+        (hasPerm('canApprove') &&
+         resource.data.status == 'idea' &&
+         request.resource.data.status == 'ready' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'approvedBy'])) ||
+        (hasPerm('canActivate') &&
+         resource.data.status in ['ready', 'active', 'yearround', 'progress', 'done'] &&
+         request.resource.data.status in ['active', 'yearround'] &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy']));
+      allow delete: if isAdmin();
+    }
+
+    // سجلات التفعيل
+    match /activations/{id} {
+      allow read: if isStaff();
+      allow create: if hasPerm('canActivate');
+      allow update: if isAdmin() ||
+        (hasPerm('canConfirmExec') &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           'executionStatus', 'confirmedAt', 'confirmedBy', 'beneficiaryCount',
+           'reportFileUrl', 'reportFileName', 'mediaFiles',
+           'postponedTo', 'postponedAt', 'postponedBy', 'date'
+         ])) ||
+        (hasPerm('canActivate') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['planFileUrl', 'planFileName']));
+      allow delete: if hasPerm('canConfirmExec');
+    }
+
+    // ===================================================================== الموقع العام والجهات
+
+    // النسخة العامة المنقّحة من المبادرة (تُكتب عند "نشر في الموقع" فقط، وليس فيها أي حقل داخلي)
+    match /public_initiatives/{slug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // حسابات الجهات: جدول مستقل تمامًا عن users. تُنشأ بحالة pending ويعتمدها الأدمن.
+    match /org_accounts/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == uid && !userExists() &&
+        request.resource.data.keys().hasOnly(['name', 'type', 'contact_person', 'phone', 'email', 'license_no', 'status', 'role', 'created_at']) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.role == 'org' &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.type in ['hajj_umrah_company', 'campaign', 'other'] &&
+        request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120 &&
+        request.resource.data.contact_person is string && request.resource.data.contact_person.size() <= 80 &&
+        request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+      allow update: if isAdmin() ||
+        (isSignedIn() && request.auth.uid == uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contact_person', 'phone']));
+      allow delete: if isAdmin();
+    }
+
+    // طلبات الخدمة: الجهة المعتمدة (وبريدها مؤكد) تنشئ طلبات لمبادرات تستقبل طلبات، وتقرأ طلباتها فقط
+    match /service_requests/{id} {
+      allow read: if isSignedIn() && (resource.data.org_account_id == request.auth.uid || isAdmin());
+      allow create: if isOrgApproved() && request.auth.token.email_verified == true &&
+        request.resource.data.keys().hasOnly(['slug', 'initiative_title', 'org_account_id', 'org_name', 'beneficiaries_count', 'preferred_dates', 'location', 'special_needs', 'contact', 'notes', 'status', 'created_at', 'updated_at']) &&
+        request.resource.data.org_account_id == request.auth.uid &&
+        request.resource.data.status == 'new' &&
+        request.resource.data.beneficiaries_count is int && request.resource.data.beneficiaries_count > 0 && request.resource.data.beneficiaries_count <= 100000 &&
+        request.resource.data.preferred_dates is string && request.resource.data.preferred_dates.size() <= 300 &&
+        request.resource.data.location is string && request.resource.data.location.size() <= 200 &&
+        request.resource.data.special_needs is string && request.resource.data.special_needs.size() <= 600 &&
+        request.resource.data.contact is string && request.resource.data.contact.size() <= 200 &&
+        request.resource.data.notes is string && request.resource.data.notes.size() <= 1000 &&
+        exists(/databases/$(database)/documents/public_initiatives/$(request.resource.data.slug)) &&
+        get(/databases/$(database)/documents/public_initiatives/$(request.resource.data.slug)).data.accepts_requests == true;
+      allow update: if isAdmin() ||
+        (isSignedIn() && resource.data.org_account_id == request.auth.uid &&
+         resource.data.status == 'new' && request.resource.data.status == 'cancelled' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_at']));
+      allow delete: if isAdmin();
+    }
+
+    // سجل تغيّر حالات الطلب: يكتبه الأدمن فقط، وتقرؤه الجهة صاحبة الطلب
+    match /service_request_events/{id} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && get(/databases/$(database)/documents/service_requests/$(resource.data.request_id)).data.org_account_id == request.auth.uid);
+      allow create: if isAdmin();
+    }
+
+    // أفكار العامة والمعرض: فيها أرقام جوال، فلا يقرؤها إلا الأدمن. الكتابة من الـWorker فقط (حساب خدمة).
+    match /public_ideas/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'promoted_to_id', 'promoted_at', 'admin_note']);
+      allow delete: if isAdmin() && isRehearsal(resource.data.event_id);
+    }
+
+    // ===================================================================== فعالية المعرض
+
+    match /expo_events/{id} {
+      allow read, create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() && resource.data.is_rehearsal == true;
+    }
+
+    // الحالة العامة للمعرض (بدون أي بيانات شخصية): تقرؤها الشاشة والتابلت لحظيًا.
+    match /expo_live/{id} {
+      allow read: if true;
+      allow create: if isAdmin();
+      // الإحصاءات (stats) يكتبها الـWorker؛ الأدمن لا يعدّلها إلا في فعاليات البروفة
+      allow update: if isAdmin() &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['stats']) || isRehearsal(id));
+      allow delete: if isAdmin() && isRehearsal(id);
+    }
+
+    // حالة المسرح: يكتبها الـWorker وحده (ذرّيًا). يقرؤها الجميع لتتحدث الأجهزة لحظيًا.
+    match /expo_stage/{id} {
+      allow read: if true;
+      allow delete: if isAdmin() && isRehearsal(id);
+    }
+
+    match /prizes/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /expo_sessions/{id} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && isRehearsal(resource.data.event_id);
+    }
+    match /spins/{id} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && isRehearsal(resource.data.event_id);
+    }
+    match /expo_phone/{id} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && isRehearsal(resource.data.event_id);
+    }
+    match /sms_queue/{id} {
+      allow read: if isAdmin();
+      allow delete: if isAdmin() && isRehearsal(resource.data.event_id);
+    }
+
+    // الأجهزة: تُنشأ عبر /expo/pair في الـWorker فقط. الأدمن يرى ويلغي الربط.
+    match /expo_devices/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label']);
+      allow delete: if isAdmin();
+    }
+    match /expo_pairings/{id} {
+      allow read, create, delete: if isAdmin();
+    }
+  }
+}

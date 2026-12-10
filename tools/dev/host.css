@@ -1,0 +1,10 @@
+:root{--bg:#fff;--surface:#fff;--surface-2:#F7F4EE;--surface-3:#EFE9DB;--ink:#241F16;--ink-muted:#69604F;--ink-faint:#9C9382;--border:#E9E2D0;--border-strong:#D8CDB2;--accent:#A38956;--accent-strong:#8A7146;--accent-soft:#F1E8D4;--accent-soft-ink:#7A6238;--shadow:0 1px 2px rgba(36,31,22,.05),0 8px 24px rgba(36,31,22,.07);--radius-s:8px;--radius-m:12px;--radius-l:18px;--good-bg:#E3F0EA;--good-ink:#0B5139;--bad-bg:#F7E7E2;--bad-ink:#9A3B24;--warn-bg:#FDF1D9;--warn-ink:#8A5A10;}
+@font-face{font-family:"Thmanyah Sans";src:url("/fonts/thmanyahsans-Regular.woff2") format("woff2");font-weight:300 500;}
+@font-face{font-family:"Thmanyah Sans";src:url("/fonts/thmanyahsans-Bold.woff2") format("woff2");font-weight:600 900;}
+body{margin:0;font-family:"Thmanyah Sans",Tahoma,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;direction:rtl;}
+.devbanner{background:var(--warn-bg);color:var(--warn-ink);padding:8px 16px;font-size:13px;text-align:center;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;border:1.5px solid var(--accent);font-weight:700;cursor:pointer;font-family:inherit;font-size:14px;background:var(--surface);color:var(--ink);}
+.btn-primary{background:var(--accent);color:#fff;}.btn-ghost{border-color:var(--border-strong);}.btn-danger{border-color:var(--bad-ink);color:var(--bad-ink);}.btn-good{background:var(--good-bg);color:var(--good-ink);border-color:transparent;}.btn-text{background:transparent;border-color:transparent;color:var(--ink-muted);padding:4px 8px;}
+.btn-sm{padding:6px 11px;font-size:12.5px;border-radius:8px;}.btn:disabled{opacity:.5;}
+.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);}.admin-tab{background:none;border:none;border-bottom:3px solid transparent;padding:10px 14px;font-family:inherit;font-size:14px;font-weight:600;color:var(--ink-muted);cursor:pointer;}.admin-tab.is-active{color:var(--accent-strong);border-bottom-color:var(--accent);}
+.dev-toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);}.dev-toast.bad{background:var(--bad-ink);}
